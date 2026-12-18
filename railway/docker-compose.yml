@@ -1,0 +1,24 @@
+services:
+  macless-haystack:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: macless-haystack-railway:local
+    container_name: macless-haystack
+    restart: unless-stopped
+    ports:
+      - "${PORT:-6176}:${PORT:-6176}"
+    environment:
+      PORT: "${PORT:-6176}"
+      BINDING_ADDRESS: "0.0.0.0"
+      ENDPOINT_USER: "${ENDPOINT_USER:?Set ENDPOINT_USER in .env}"
+      ENDPOINT_PASS: "${ENDPOINT_PASS:?Set ENDPOINT_PASS in .env}"
+      LOGLEVEL: "${LOGLEVEL:-INFO}"
+      REQUIRE_ENDPOINT_AUTH: "true"
+      AUTO_UPDATE_REPO: "false"
+    volumes:
+      # Persistent volume storing config.ini, CoreADI.x86_64, macos-adi/, and auth_adi.json (or auth.json)
+      - mh_data:/app/endpoint/data
+
+volumes:
+  mh_data:

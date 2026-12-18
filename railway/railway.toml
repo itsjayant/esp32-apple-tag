@@ -1,0 +1,11 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+# After completing initial interactive 2FA login (auth_adi.json created), you can
+# optionally enable Railway HTTP healthchecks:
+# healthcheckPath = "/health"
+# healthcheckTimeout = 30

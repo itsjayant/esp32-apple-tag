@@ -1,0 +1,24 @@
+# Local Python virtual environment
+.venv/
+__pycache__/
+*.pyc
+
+# Generated Find My keys, device JSONs, and proprietary CoreADI binary (NEVER commit!)
+output/
+*.keys
+*_keyfile
+*_devices.json
+CoreADI.x86_64
+auth_adi.json
+auth.json
+
+# Local environment secrets
+.env
+railway/.env
+
+# PlatformIO / macOS artifacts
+.DS_Store
+.pio/
+
+# Upstream clone (cloned separately; not needed for Railway Docker build)
+macless-haystack/
