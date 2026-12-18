@@ -13,8 +13,8 @@ RUN chmod +x /usr/local/bin/railway-entrypoint.sh && \
     printf '#!/bin/sh\nset -eu\nexport PYTHONPATH=/app\nexec python -u -c "from endpoint.register import apple_cryptography; apple_cryptography.registerDevice()"\n' > /usr/local/bin/mh-register && \
     chmod +x /usr/local/bin/mh-register
 
-# Persistent data directory storing config.ini, CoreADI.x86_64, macos-adi/, and auth_adi.json (or legacy auth.json)
-VOLUME ["/app/endpoint/data"]
+# Mount a Railway Volume at /app/endpoint/data to persist config.ini, CoreADI.x86_64, macos-adi/, and auth_adi.json (or legacy auth.json)
+RUN mkdir -p /app/endpoint/data
 
 EXPOSE 6176
 
