@@ -1,0 +1,503 @@
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import {
+  Crosshair,
+  Layers,
+  Maximize2,
+  Minus,
+  Plus,
+  Radio,
+  Route,
+} from 'lucide-react';
+import { getMarkerSvgPath } from './DeviceIcons';
+import { formatRelativeTime, getFreshnessLevel } from '../lib/api';
+import type {
+  AppPreferences,
+  Device,
+  LocationReport,
+  MapStyle,
+  UserCoordinates,
+} from '../types';
+
+const TILE_LAYERS: Record<
+  MapStyle,
+  { url: string; attribution: string; label: string; maxZoom: number }
+> = {
+  dark: {
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    label: 'Dark',
+    maxZoom: 20,
+  },
+  light: {
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    label: 'Light',
+    maxZoom: 20,
+  },
+  satellite: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri',
+    label: 'Satellite',
+    maxZoom: 19,
+  },
+};
+
+interface MapViewProps {
+  devices: Device[];
+  reportsByDevice: Record<string, LocationReport[]>;
+  selectedDeviceId: string | null;
+  selectedReportIndex: number; // 0 = latest report for selected device
+  onSelectDevice: (id: string) => void;
+  onSelectReportIndex: (index: number) => void;
+  userCoords: UserCoordinates | null;
+  preferences: AppPreferences;
+  onUpdatePreferences: (patch: Partial<AppPreferences>) => void;
+  flyToTrigger: number;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function MapView({
+  devices,
+  reportsByDevice,
+  selectedDeviceId,
+  selectedReportIndex,
+  onSelectDevice,
+  onSelectReportIndex,
+  userCoords,
+  preferences,
+  onUpdatePreferences,
+  flyToTrigger,
+}: MapViewProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const overlaysRef = useRef<L.LayerGroup | null>(null);
+  const userLayerRef = useRef<L.LayerGroup | null>(null);
+  const hasAutoFittedRef = useRef(false);
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: [20.5937, 78.9629],
+      zoom: 5,
+      zoomControl: false,
+      attributionControl: true,
+    });
+
+    overlaysRef.current = L.layerGroup().addTo(map);
+    userLayerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      tileLayerRef.current = null;
+      overlaysRef.current = null;
+      userLayerRef.current = null;
+    };
+  }, []);
+
+  // Swap basemap tiles when mapStyle changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const cfg = TILE_LAYERS[preferences.mapStyle];
+    tileLayerRef.current = L.tileLayer(cfg.url, {
+      attribution: cfg.attribution,
+      maxZoom: cfg.maxZoom,
+    }).addTo(map);
+    tileLayerRef.current.bringToBack();
+  }, [preferences.mapStyle]);
+
+  // Render user GPS location marker
+  useEffect(() => {
+    const group = userLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    if (!userCoords) return;
+
+    if (userCoords.accuracy && userCoords.accuracy < 5000) {
+      L.circle([userCoords.latitude, userCoords.longitude], {
+        radius: userCoords.accuracy,
+        color: '#38bdf8',
+        weight: 1,
+        opacity: 0.35,
+        fillColor: '#38bdf8',
+        fillOpacity: 0.08,
+        interactive: false,
+      }).addTo(group);
+    }
+
+    const userIcon = L.divIcon({
+      className: '',
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+      html: `
+        <div style="position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center;">
+          <span class="marker-pulse" style="position:absolute;inset:0;border-radius:9999px;background:rgba(56,189,248,0.45);"></span>
+          <span style="position:relative;width:13px;height:13px;border-radius:9999px;background:#38bdf8;border:2.5px solid #ffffff;box-shadow:0 2px 10px rgba(56,189,248,0.8);"></span>
+        </div>
+      `,
+    });
+
+    L.marker([userCoords.latitude, userCoords.longitude], {
+      icon: userIcon,
+      zIndexOffset: -50,
+    })
+      .bindTooltip('Your Location', { direction: 'top', offset: [0, -10] })
+      .addTo(group);
+  }, [userCoords]);
+
+  // Render device markers, accuracy circles, and movement trails
+  useEffect(() => {
+    const group = overlaysRef.current;
+    const map = mapRef.current;
+    if (!group || !map) return;
+
+    group.clearLayers();
+
+    const boundsPoints: L.LatLngExpression[] = [];
+
+    for (const device of devices) {
+      if (!device.isActive) continue;
+      const history = reportsByDevice[device.id] || [];
+      if (history.length === 0) continue;
+
+      const isSelected = device.id === selectedDeviceId;
+      const activeIdx = isSelected
+        ? Math.min(selectedReportIndex, history.length - 1)
+        : 0;
+      const activeReport = history[activeIdx];
+      boundsPoints.push([activeReport.latitude, activeReport.longitude]);
+
+      // Movement trail for selected device (or subtle trail if only 1 device)
+      if (preferences.showTrail && isSelected && history.length > 1) {
+        const chronological = [...history].reverse();
+        const coords: L.LatLngExpression[] = chronological.map((r) => [
+          r.latitude,
+          r.longitude,
+        ]);
+
+        // Outer glow
+        L.polyline(coords, {
+          color: device.color,
+          weight: 6,
+          opacity: 0.22,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(group);
+
+        // Crisp core path
+        L.polyline(coords, {
+          color: device.color,
+          weight: 2.5,
+          opacity: 0.85,
+          dashArray: '6 6',
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(group);
+
+        // Waypoint dots along history
+        history.forEach((pt, idx) => {
+          if (idx === activeIdx) return;
+          const dot = L.circleMarker([pt.latitude, pt.longitude], {
+            radius: 4.5,
+            color: '#0f172a',
+            weight: 1.5,
+            fillColor: device.color,
+            fillOpacity: idx === 0 ? 0.95 : 0.6,
+          });
+          dot.bindTooltip(
+            `<div style="font-family:Fira Sans,sans-serif;font-size:11px;">
+              <strong>${escapeHtml(device.name)}</strong><br/>
+              ${new Date(pt.timestamp).toLocaleString()}<br/>
+              ±${pt.accuracy}m accuracy
+            </div>`,
+            { direction: 'top', offset: [0, -6] }
+          );
+          dot.on('click', () => onSelectReportIndex(idx));
+          dot.addTo(group);
+        });
+      }
+
+      // Accuracy radius circle
+      if (preferences.showAccuracyCircle && activeReport.accuracy > 0) {
+        L.circle([activeReport.latitude, activeReport.longitude], {
+          radius: Math.max(10, activeReport.accuracy),
+          color: device.color,
+          weight: isSelected ? 1.5 : 1,
+          opacity: isSelected ? 0.6 : 0.3,
+          fillColor: device.color,
+          fillOpacity: isSelected ? 0.14 : 0.06,
+          interactive: false,
+        }).addTo(group);
+      }
+
+      // Main marker pin
+      const freshness = getFreshnessLevel(activeReport.timestamp);
+      const showPulse = isSelected || freshness === 'live';
+      const svgInner = getMarkerSvgPath(device.icon);
+
+      const icon = L.divIcon({
+        className: '',
+        iconSize: [44, 58],
+        iconAnchor: [22, 22],
+        html: `
+          <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;">
+            <div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
+              ${
+                showPulse
+                  ? `<span class="marker-pulse" style="position:absolute;inset:2px;border-radius:9999px;background:${device.color};opacity:0.45;"></span>`
+                  : ''
+              }
+              <div style="
+                position:relative;
+                width:${isSelected ? '40px' : '34px'};
+                height:${isSelected ? '40px' : '34px'};
+                border-radius:9999px;
+                background:${device.color};
+                border:${isSelected ? '3px solid #ffffff' : '2.5px solid rgba(255,255,255,0.9)'};
+                box-shadow:0 6px 20px rgba(0,0,0,0.55), 0 0 18px ${device.color}66;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                transition:transform 0.2s ease;
+              ">
+                <svg xmlns="http://www.w3.org/2000/svg" width="${isSelected ? '19' : '16'}" height="${isSelected ? '19' : '16'}" viewBox="0 0 24 24" fill="none" stroke="#0b1120" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  ${svgInner}
+                </svg>
+              </div>
+            </div>
+            <div style="
+              margin-top:2px;
+              padding:2px 8px;
+              border-radius:9999px;
+              background:rgba(15,23,42,0.88);
+              border:1px solid ${isSelected ? device.color : 'rgba(148,163,184,0.3)'};
+              color:#f8fafc;
+              font-size:11px;
+              font-weight:600;
+              white-space:nowrap;
+              box-shadow:0 4px 12px rgba(0,0,0,0.45);
+            ">
+              ${escapeHtml(device.name)}
+            </div>
+          </div>
+        `,
+      });
+
+      const marker = L.marker([activeReport.latitude, activeReport.longitude], {
+        icon,
+        zIndexOffset: isSelected ? 500 : 100,
+      });
+
+      marker.bindPopup(
+        `
+          <div style="min-width:190px;font-family:Fira Sans,sans-serif;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <span style="font-weight:700;font-size:14px;color:#f8fafc;">${escapeHtml(device.name)}</span>
+              <span style="font-size:11px;padding:2px 7px;border-radius:999px;background:${device.color}22;color:${device.color};font-weight:600;">
+                ${formatRelativeTime(activeReport.timestamp)}
+              </span>
+            </div>
+            <div style="font-family:Fira Code,monospace;font-size:11px;color:#cbd5e1;margin-bottom:4px;">
+              ${activeReport.latitude.toFixed(5)}, ${activeReport.longitude.toFixed(5)}
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">
+              Seen: ${new Date(activeReport.timestamp).toLocaleString()}<br/>
+              Accuracy: ±${activeReport.accuracy}m • Confidence: ${activeReport.confidence}
+            </div>
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${activeReport.latitude},${activeReport.longitude}" target="_blank" rel="noopener noreferrer"
+              style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#22c55e;text-decoration:none;">
+              Open Directions ↗
+            </a>
+          </div>
+        `,
+        { offset: [0, -18] }
+      );
+
+      marker.on('click', () => onSelectDevice(device.id));
+      marker.addTo(group);
+    }
+
+    // Auto-fit once on initial data load
+    if (!hasAutoFittedRef.current && boundsPoints.length > 0) {
+      hasAutoFittedRef.current = true;
+      if (boundsPoints.length === 1) {
+        map.setView(boundsPoints[0], 16, { animate: true });
+      } else {
+        map.fitBounds(L.latLngBounds(boundsPoints), { padding: [90, 90], maxZoom: 16 });
+      }
+    } else if (!hasAutoFittedRef.current && userCoords) {
+      map.setView([userCoords.latitude, userCoords.longitude], 14, { animate: true });
+    }
+  }, [
+    devices,
+    reportsByDevice,
+    selectedDeviceId,
+    selectedReportIndex,
+    preferences.showAccuracyCircle,
+    preferences.showTrail,
+    userCoords,
+    onSelectDevice,
+    onSelectReportIndex,
+  ]);
+
+  // Smooth flyTo when selecting a device or scrubbing timeline
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedDeviceId) return;
+    const history = reportsByDevice[selectedDeviceId] || [];
+    if (history.length === 0) return;
+    const target = history[Math.min(selectedReportIndex, history.length - 1)];
+    if (!target) return;
+    map.flyTo([target.latitude, target.longitude], Math.max(map.getZoom(), 15), {
+      duration: 0.65,
+    });
+  }, [selectedDeviceId, selectedReportIndex, flyToTrigger]);
+
+  const handleFitAll = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pts: L.LatLngExpression[] = [];
+    for (const d of devices) {
+      const latest = reportsByDevice[d.id]?.[0];
+      if (d.isActive && latest) pts.push([latest.latitude, latest.longitude]);
+    }
+    if (userCoords) pts.push([userCoords.latitude, userCoords.longitude]);
+    if (pts.length === 1) {
+      map.flyTo(pts[0], 16, { duration: 0.6 });
+    } else if (pts.length > 1) {
+      map.flyToBounds(L.latLngBounds(pts), { padding: [90, 90], maxZoom: 16, duration: 0.6 });
+    }
+  };
+
+  const handleLocateMe = () => {
+    const map = mapRef.current;
+    if (!map || !userCoords) return;
+    map.flyTo([userCoords.latitude, userCoords.longitude], 16, { duration: 0.6 });
+  };
+
+  return (
+    <div className="relative w-full h-full">
+      <div ref={containerRef} className="w-full h-full" />
+
+      {/* Top-right basemap style switcher */}
+      <div className="absolute top-4 right-4 z-[450] flex items-center gap-1 p-1 rounded-xl glass-panel">
+        <span className="hidden sm:flex items-center px-2 text-slate-400">
+          <Layers className="w-3.5 h-3.5" />
+        </span>
+        {(['dark', 'light', 'satellite'] as MapStyle[]).map((style) => {
+          const active = preferences.mapStyle === style;
+          return (
+            <button
+              key={style}
+              type="button"
+              onClick={() => onUpdatePreferences({ mapStyle: style })}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                active
+                  ? 'bg-emerald-500 text-slate-950 font-semibold shadow-sm'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+              }`}
+            >
+              {TILE_LAYERS[style].label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Right-side floating map controls */}
+      <div className="absolute top-20 right-4 z-[450] flex flex-col gap-2">
+        <div className="flex flex-col rounded-xl glass-panel overflow-hidden divide-y divide-slate-700/60">
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomIn()}
+            title="Zoom in"
+            aria-label="Zoom in"
+            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-white transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomOut()}
+            title="Zoom out"
+            aria-label="Zoom out"
+            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-white transition-colors cursor-pointer"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex flex-col rounded-xl glass-panel overflow-hidden divide-y divide-slate-700/60">
+          <button
+            type="button"
+            onClick={handleFitAll}
+            title="Fit all trackers"
+            aria-label="Fit all trackers"
+            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-white transition-colors cursor-pointer"
+          >
+            <Maximize2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleLocateMe}
+            disabled={!userCoords}
+            title={userCoords ? 'Center on your location' : 'Location unavailable'}
+            aria-label="Center on your location"
+            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-sky-400 disabled:opacity-40 transition-colors cursor-pointer"
+          >
+            <Crosshair className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdatePreferences({ showTrail: !preferences.showTrail })
+            }
+            title="Toggle movement trail"
+            aria-label="Toggle movement trail"
+            className={`p-2.5 transition-colors cursor-pointer ${
+              preferences.showTrail
+                ? 'text-emerald-400 bg-emerald-500/15'
+                : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
+            }`}
+          >
+            <Route className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdatePreferences({
+                showAccuracyCircle: !preferences.showAccuracyCircle,
+              })
+            }
+            title="Toggle accuracy radius"
+            aria-label="Toggle accuracy radius"
+            className={`p-2.5 transition-colors cursor-pointer ${
+              preferences.showAccuracyCircle
+                ? 'text-emerald-400 bg-emerald-500/15'
+                : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
+            }`}
+          >
+            <Radio className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

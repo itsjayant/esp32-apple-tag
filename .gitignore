@@ -20,5 +20,9 @@ railway/.env
 .DS_Store
 .pio/
 
+# Web app build artifacts
+web/node_modules/
+web/dist/
+
 # Upstream clone (cloned separately; not needed for Railway Docker build)
 macless-haystack/
