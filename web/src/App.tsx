@@ -3,6 +3,8 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  Download,
   Plus,
   Radar,
   RefreshCw,
@@ -11,6 +13,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  User,
 } from 'lucide-react';
 import { MapView } from './components/MapView';
 import { DeviceCard } from './components/DeviceCard';
@@ -18,12 +21,21 @@ import { TimelineScrubber } from './components/TimelineScrubber';
 import { AddDeviceModal } from './components/AddDeviceModal';
 import { EditDeviceModal } from './components/EditDeviceModal';
 import { SettingsModal } from './components/SettingsModal';
+import { AuthModal } from './components/AuthModal';
+import { MobileBottomSheet, type SheetSnap } from './components/MobileBottomSheet';
 import {
   fetchReportsForDevices,
   formatRelativeTime,
   reverseGeocode,
 } from './lib/api';
 import {
+  fetchCloudVault,
+  getCurrentUser,
+  saveCloudVault,
+  type AuthUser,
+} from './lib/cloud';
+import {
+  DEFAULT_PREFERENCES,
   loadDevices,
   loadEndpointConfig,
   loadPreferences,
@@ -42,12 +54,35 @@ import type {
   UserCoordinates,
 } from './types';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function mergeDeviceLists(primary: Device[], secondary: Device[]): Device[] {
+  const seen = new Set<string>();
+  const merged: Device[] = [];
+  for (const d of [...primary, ...secondary]) {
+    if (seen.has(d.privateKey)) continue;
+    seen.add(d.privateKey);
+    merged.push(d);
+  }
+  return merged;
+}
+
 export default function App() {
   const [devices, setDevices] = useState<Device[]>(() => loadDevices());
   const [endpoint, setEndpoint] = useState<EndpointConfig>(() => loadEndpointConfig());
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
   const [reports, setReports] = useState<LocationReport[]>(() => loadReports());
 
+  // User account & cloud sync state
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [vaultHydrated, setVaultHydrated] = useState(false);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [cloudSyncedAt, setCloudSyncedAt] = useState<number | null>(null);
+
+  // Selection & map state
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(
     () => loadDevices()[0]?.id ?? null
   );
@@ -58,19 +93,28 @@ export default function App() {
   const [addresses, setAddresses] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Find My sync status
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
+  // UI & modals
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSnap, setMobileSnap] = useState<SheetSnap>('half');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [editingDevice, setEditingDevice] = useState<Device | null>(null);
 
-  const isSyncingRef = useRef(false);
+  // PWA install prompt
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showIosInstallHint, setShowIosInstallHint] = useState(false);
 
-  // Persist changes to localStorage
+  const isSyncingRef = useRef(false);
+  const skipNextCloudSaveRef = useRef(false);
+
+  // Persist local mirror in localStorage for instant cold boot
   useEffect(() => {
     saveDevices(devices);
   }, [devices]);
@@ -87,7 +131,41 @@ export default function App() {
     saveReports(reports);
   }, [reports]);
 
-  // Request browser geolocation for distance & user dot
+  // Detect PWA install prompt (Android/Desktop Chrome) or iOS Safari standalone hint
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true;
+    const dismissed = localStorage.getItem('tagradar_ios_install_dismissed') === '1';
+    if (isIos && !isStandalone && !dismissed) {
+      setShowIosInstallHint(true);
+    }
+
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  };
+
+  const handleDismissIosHint = () => {
+    setShowIosInstallHint(false);
+    localStorage.setItem('tagradar_ios_install_dismissed', '1');
+  };
+
+  // Browser geolocation for user dot & distance
   useEffect(() => {
     if (!('geolocation' in navigator)) return;
     const watchId = navigator.geolocation.watchPosition(
@@ -98,15 +176,163 @@ export default function App() {
           accuracy: pos.coords.accuracy,
         });
       },
-      () => {
-        // Permission denied or unavailable — silently continue without user dot
-      },
+      () => undefined,
       { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
   }, []);
 
-  // Group reports by deviceId, newest first, filtered by historyDays
+  const syncReports = useCallback(
+    async (overrideEndpoint?: EndpointConfig, overrideDevices?: Device[], overrideDays?: number) => {
+      const cfg = overrideEndpoint ?? endpoint;
+      const list = overrideDevices ?? devices;
+      const days = overrideDays ?? preferences.historyDays;
+      if (!cfg.url.trim() || list.length === 0 || isSyncingRef.current) return;
+
+      isSyncingRef.current = true;
+      setIsSyncing(true);
+      setSyncError(null);
+      setStatusBanner(null);
+
+      try {
+        const result = await fetchReportsForDevices(list, days, cfg);
+        setReports((prev) => mergeReports(prev, result.reports));
+        setLastSyncAt(Date.now());
+        if (result.rawCount === 0) {
+          setStatusBanner('Connected — waiting for Apple Find My sightings.');
+        } else {
+          setStatusBanner(
+            `Synced ${result.reports.length} ${result.reports.length === 1 ? 'report' : 'reports'}`
+          );
+        }
+      } catch (err) {
+        setSyncError(err instanceof Error ? err.message : 'Failed to fetch reports.');
+      } finally {
+        isSyncingRef.current = false;
+        setIsSyncing(false);
+      }
+    },
+    [endpoint, devices, preferences.historyDays]
+  );
+
+  // Pull & merge cloud vault for a signed-in user
+  const hydrateFromCloud = useCallback(
+    async (authedUser: AuthUser, localDevices: Device[], localEndpoint: EndpointConfig, localPrefs: AppPreferences) => {
+      setIsCloudSyncing(true);
+      try {
+        const { vault, updatedAt } = await fetchCloudVault();
+        let nextDevices = localDevices;
+        let nextEndpoint = localEndpoint;
+        let nextPrefs = localPrefs;
+
+        if (vault) {
+          const cloudDevices = Array.isArray(vault.devices) ? vault.devices : [];
+          nextDevices = mergeDeviceLists(cloudDevices, localDevices);
+          nextEndpoint = vault.endpoint?.url?.trim()
+            ? vault.endpoint
+            : localEndpoint;
+          nextPrefs = { ...DEFAULT_PREFERENCES, ...localPrefs, ...(vault.preferences || {}) };
+
+          skipNextCloudSaveRef.current = true;
+          setDevices(nextDevices);
+          setEndpoint(nextEndpoint);
+          setPreferences(nextPrefs);
+          if (nextDevices.length > 0) {
+            setSelectedDeviceId((prev) =>
+              prev && nextDevices.some((d) => d.id === prev) ? prev : nextDevices[0].id
+            );
+          }
+
+          // If local had additional devices/endpoint not yet in cloud, push the merged vault up
+          if (
+            nextDevices.length > cloudDevices.length ||
+            (!vault.endpoint?.url?.trim() && nextEndpoint.url.trim())
+          ) {
+            const saved = await saveCloudVault({
+              devices: nextDevices,
+              endpoint: nextEndpoint,
+              preferences: nextPrefs,
+            });
+            setCloudSyncedAt(saved.updatedAt);
+          } else {
+            setCloudSyncedAt(updatedAt);
+          }
+        } else {
+          // Brand new account: push any existing local setup straight into the cloud vault
+          if (localDevices.length > 0 || localEndpoint.url.trim()) {
+            const saved = await saveCloudVault({
+              devices: localDevices,
+              endpoint: localEndpoint,
+              preferences: localPrefs,
+            });
+            setCloudSyncedAt(saved.updatedAt);
+          }
+        }
+
+        setUser(authedUser);
+        setVaultHydrated(true);
+
+        if (nextEndpoint.url.trim() && nextDevices.length > 0) {
+          setTimeout(() => syncReports(nextEndpoint, nextDevices, nextPrefs.historyDays), 60);
+        }
+      } catch (err) {
+        setSyncError(err instanceof Error ? err.message : 'Cloud sync failed.');
+        setUser(authedUser);
+        setVaultHydrated(true);
+      } finally {
+        setIsCloudSyncing(false);
+      }
+    },
+    [syncReports]
+  );
+
+  // Check existing session on app startup
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const me = await getCurrentUser();
+      if (!active) return;
+      if (me) {
+        await hydrateFromCloud(me, loadDevices(), loadEndpointConfig(), loadPreferences());
+      } else {
+        setVaultHydrated(true);
+        const ep = loadEndpointConfig();
+        const devs = loadDevices();
+        if (ep.url.trim() && devs.length > 0) {
+          syncReports(ep, devs, loadPreferences().historyDays);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Debounced auto-save to cloud vault whenever signed-in user modifies devices, endpoint, or prefs
+  useEffect(() => {
+    if (!user || !vaultHydrated) return;
+    if (skipNextCloudSaveRef.current) {
+      skipNextCloudSaveRef.current = false;
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      setIsCloudSyncing(true);
+      try {
+        const saved = await saveCloudVault({ devices, endpoint, preferences });
+        setCloudSyncedAt(saved.updatedAt);
+      } catch {
+        // non-blocking; local mirror still persisted
+      } finally {
+        setIsCloudSyncing(false);
+      }
+    }, 700);
+
+    return () => window.clearTimeout(timer);
+  }, [user, vaultHydrated, devices, endpoint, preferences]);
+
+  // Group reports by deviceId, newest first
   const reportsByDevice = useMemo(() => {
     const cutoff = Date.now() - preferences.historyDays * 24 * 60 * 60 * 1000;
     const map: Record<string, LocationReport[]> = {};
@@ -121,7 +347,7 @@ export default function App() {
     return map;
   }, [reports, preferences.historyDays]);
 
-  // Politely reverse-geocode latest coordinate for each device
+  // Reverse-geocode latest coordinate per device
   useEffect(() => {
     let cancelled = false;
     const resolveMissing = async () => {
@@ -143,47 +369,7 @@ export default function App() {
     };
   }, [devices, reportsByDevice, addresses]);
 
-  const syncReports = useCallback(
-    async (overrideEndpoint?: EndpointConfig, overrideDevices?: Device[]) => {
-      const cfg = overrideEndpoint ?? endpoint;
-      const list = overrideDevices ?? devices;
-      if (!cfg.url.trim() || list.length === 0 || isSyncingRef.current) return;
-
-      isSyncingRef.current = true;
-      setIsSyncing(true);
-      setSyncError(null);
-      setStatusBanner(null);
-
-      try {
-        const result = await fetchReportsForDevices(list, preferences.historyDays, cfg);
-        setReports((prev) => mergeReports(prev, result.reports));
-        setLastSyncAt(Date.now());
-        if (result.rawCount === 0) {
-          setStatusBanner('Connected — waiting for Apple Find My sightings.');
-        } else {
-          setStatusBanner(
-            `Synced ${result.reports.length} ${result.reports.length === 1 ? 'report' : 'reports'}`
-          );
-        }
-      } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Failed to fetch reports.');
-      } finally {
-        isSyncingRef.current = false;
-        setIsSyncing(false);
-      }
-    },
-    [endpoint, devices, preferences.historyDays]
-  );
-
-  // Sync on initial load if configured
-  useEffect(() => {
-    if (endpoint.url.trim() && devices.length > 0) {
-      syncReports();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Auto-refresh interval (pauses when browser tab is hidden)
+  // Auto-refresh Find My sightings (pauses when tab is hidden)
   useEffect(() => {
     if (!preferences.autoRefreshMinutes || !endpoint.url.trim() || devices.length === 0) {
       return;
@@ -201,15 +387,14 @@ export default function App() {
     setSelectedDeviceId(id);
     setSelectedReportIndex(0);
     setFlyToTrigger((n) => n + 1);
+    setMobileSnap((prev) => (prev === 'full' ? 'half' : prev));
   }, []);
 
   const handleAddDevices = (incoming: Device[]) => {
     setDevices((prev) => {
-      const existingKeys = new Set(prev.map((d) => d.privateKey));
-      const fresh = incoming.filter((d) => !existingKeys.has(d.privateKey));
-      const merged = [...fresh, ...prev];
-      if (fresh.length > 0) {
-        setSelectedDeviceId(fresh[0].id);
+      const merged = mergeDeviceLists(incoming, prev);
+      if (incoming.length > 0) {
+        setSelectedDeviceId(incoming[0].id);
         setSelectedReportIndex(0);
         if (endpoint.url.trim()) {
           setTimeout(() => syncReports(endpoint, merged), 50);
@@ -246,6 +431,18 @@ export default function App() {
     }
   };
 
+  const handleForceCloudSync = async () => {
+    if (!user) return;
+    setIsCloudSyncing(true);
+    try {
+      const saved = await saveCloudVault({ devices, endpoint, preferences });
+      setCloudSyncedAt(saved.updatedAt);
+      setStatusBanner('Cloud vault synced.');
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  };
+
   const filteredDevices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return devices;
@@ -261,6 +458,107 @@ export default function App() {
       return latest && Date.now() - latest.timestamp <= 30 * 60 * 1000;
     }).length;
   }, [devices, reportsByDevice]);
+
+  // Shared device list / onboarding body (used in both desktop sidebar & mobile bottom sheet)
+  const renderDeviceListBody = () => (
+    <>
+      {syncError && (
+        <div className="rounded-xl bg-rose-500/15 border border-rose-500/35 px-3 py-2 text-xs text-rose-200 flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          <span className="leading-snug">{syncError}</span>
+        </div>
+      )}
+      {!syncError && statusBanner && (
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-1.5 text-[11px] text-emerald-300 font-medium">
+          {statusBanner}
+        </div>
+      )}
+
+      {!user && (
+        <div className="rounded-2xl bg-sky-500/10 border border-sky-500/30 p-3 flex items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-sky-200 flex items-center gap-1.5">
+              <Cloud className="w-3.5 h-3.5 text-sky-400" />
+              Sync across phone &amp; desktop
+            </div>
+            <p className="text-[11px] text-slate-300 mt-0.5">
+              Sign in so you never have to re-add your devices.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAuthModal(true)}
+            className="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-semibold text-xs hover:bg-sky-300 shrink-0 cursor-pointer"
+          >
+            Sign In
+          </button>
+        </div>
+      )}
+
+      {!endpoint.url && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+            <Server className="w-4 h-4" />
+            Connect your Macless-Haystack backend
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Enter your Railway / Docker endpoint URL and credentials once.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowSettingsModal(true)}
+            className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-semibold text-xs hover:bg-amber-300 transition-colors cursor-pointer"
+          >
+            Configure Endpoint
+          </button>
+        </div>
+      )}
+
+      {devices.length === 0 ? (
+        <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 text-center space-y-3">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto">
+            <Sparkles className="w-5 h-5 text-emerald-400" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-white">No trackers added yet</h2>
+            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+              Import your <code className="text-emerald-300">*_devices.json</code> or
+              generate a new ESP32-C3 Find My keypair in-browser.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition-colors cursor-pointer"
+          >
+            Import or Generate Tracker
+          </button>
+        </div>
+      ) : (
+        filteredDevices.map((device) => {
+          const history = reportsByDevice[device.id] || [];
+          const latest = history[0];
+          const coordKey = latest
+            ? `${latest.latitude.toFixed(4)},${latest.longitude.toFixed(4)}`
+            : '';
+          return (
+            <DeviceCard
+              key={device.id}
+              device={device}
+              latestReport={latest}
+              historyCount={history.length}
+              address={coordKey ? addresses[coordKey] : undefined}
+              userCoords={userCoords}
+              isSelected={device.id === selectedDeviceId}
+              onSelect={() => handleSelectDevice(device.id)}
+              onEdit={() => setEditingDevice(device)}
+              onDelete={() => handleDeleteDevice(device.id)}
+            />
+          );
+        })
+      )}
+    </>
+  );
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-hidden bg-[#0B1120] select-none">
@@ -278,13 +576,13 @@ export default function App() {
         flyToTrigger={flyToTrigger}
       />
 
-      {/* Sidebar toggle button when collapsed */}
+      {/* Desktop collapsed sidebar reopen pill */}
       {!sidebarOpen && (
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
           aria-label="Open trackers panel"
-          className="absolute top-4 left-4 z-[500] glass-panel px-3.5 py-2.5 rounded-2xl flex items-center gap-2 text-sm font-semibold text-white hover:bg-slate-800/90 transition-colors cursor-pointer"
+          className="hidden md:flex absolute top-4 left-4 z-[500] glass-panel px-3.5 py-2.5 rounded-2xl items-center gap-2 text-sm font-semibold text-white hover:bg-slate-800/90 transition-colors cursor-pointer"
         >
           <Radar className="w-4 h-4 text-emerald-400" />
           <span>TagRadar</span>
@@ -295,27 +593,26 @@ export default function App() {
         </button>
       )}
 
-      {/* Floating glassmorphic sidebar (left on desktop, responsive overlay on mobile) */}
+      {/* Desktop floating glassmorphic sidebar */}
       <aside
-        className={`absolute top-4 left-4 bottom-4 z-[500] w-[calc(100vw-2rem)] sm:w-[370px] max-w-[390px] flex flex-col glass-panel rounded-3xl overflow-hidden transition-transform duration-300 ${
+        className={`hidden md:flex absolute top-4 left-4 bottom-4 z-[500] w-[370px] flex-col glass-panel rounded-3xl overflow-hidden transition-transform duration-300 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-[120%] pointer-events-none'
         }`}
       >
-        {/* Top brand bar */}
         <div className="px-4 pt-4 pb-3 border-b border-slate-700/60">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center shrink-0">
                 <Radar className="w-5 h-5 text-emerald-400" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-sm font-bold text-white tracking-tight flex items-center gap-1.5">
                   TagRadar
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-slate-800 text-emerald-400 border border-slate-700">
-                    Find My
+                    PWA
                   </span>
                 </h1>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400 truncate">
                   {endpoint.url
                     ? lastSyncAt
                       ? `Synced ${formatRelativeTime(lastSyncAt)}`
@@ -325,7 +622,17 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
+              {installPrompt && (
+                <button
+                  type="button"
+                  onClick={handleInstallPwa}
+                  title="Install TagRadar App"
+                  className="p-2 rounded-xl text-emerald-400 bg-emerald-500/15 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => syncReports()}
@@ -335,6 +642,19 @@ export default function App() {
                 className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/80 disabled:opacity-40 transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-emerald-400' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(true)}
+                title={user ? `Signed in as ${user.username}` : 'Sign in for cloud sync'}
+                aria-label="Account and cloud sync"
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                  user
+                    ? 'text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25'
+                    : 'text-sky-300 bg-sky-500/15 hover:bg-sky-500/25'
+                }`}
+              >
+                {user ? <Cloud className="w-4 h-4" /> : <User className="w-4 h-4" />}
               </button>
               <button
                 type="button"
@@ -372,14 +692,13 @@ export default function App() {
               <div className="text-sm font-bold font-mono text-emerald-400">{liveCount}</div>
             </div>
             <div className="rounded-xl bg-slate-900/70 border border-slate-800 px-2.5 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Window</div>
-              <div className="text-sm font-bold font-mono text-sky-400">
-                {preferences.historyDays}d
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">Cloud</div>
+              <div className="text-xs font-semibold font-mono text-sky-400 truncate mt-0.5">
+                {user ? (isCloudSyncing ? 'Syncing' : user.username) : 'Local'}
               </div>
             </div>
           </div>
 
-          {/* Primary CTA + Search */}
           <div className="mt-3 flex items-center gap-2">
             <button
               type="button"
@@ -405,87 +724,10 @@ export default function App() {
           )}
         </div>
 
-        {/* Status / error banner */}
-        {syncError && (
-          <div className="mx-4 mt-3 rounded-xl bg-rose-500/15 border border-rose-500/35 px-3 py-2 text-xs text-rose-200 flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <span className="leading-snug">{syncError}</span>
-          </div>
-        )}
-        {!syncError && statusBanner && (
-          <div className="mx-4 mt-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-1.5 text-[11px] text-emerald-300 font-medium">
-            {statusBanner}
-          </div>
-        )}
-
-        {/* Device list / onboarding */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
-          {!endpoint.url && (
-            <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-                <Server className="w-4 h-4" />
-                Step 1: Connect your backend
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Point TagRadar to your Railway / Docker Macless-Haystack URL and Basic Auth
-                credentials.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowSettingsModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-semibold text-xs hover:bg-amber-300 transition-colors cursor-pointer"
-              >
-                Configure Endpoint
-              </button>
-            </div>
-          )}
-
-          {devices.length === 0 ? (
-            <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 text-center space-y-3 mt-2">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto">
-                <Sparkles className="w-6 h-6 text-emerald-400" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-white">No trackers added yet</h2>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Import your <code className="text-emerald-300">*_devices.json</code> file or
-                  generate a brand-new ESP32-C3 Find My keypair right in your browser.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(true)}
-                className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                Import or Generate Tracker
-              </button>
-            </div>
-          ) : (
-            filteredDevices.map((device) => {
-              const history = reportsByDevice[device.id] || [];
-              const latest = history[0];
-              const coordKey = latest
-                ? `${latest.latitude.toFixed(4)},${latest.longitude.toFixed(4)}`
-                : '';
-              return (
-                <DeviceCard
-                  key={device.id}
-                  device={device}
-                  latestReport={latest}
-                  historyCount={history.length}
-                  address={coordKey ? addresses[coordKey] : undefined}
-                  userCoords={userCoords}
-                  isSelected={device.id === selectedDeviceId}
-                  onSelect={() => handleSelectDevice(device.id)}
-                  onEdit={() => setEditingDevice(device)}
-                  onDelete={() => handleDeleteDevice(device.id)}
-                />
-              );
-            })
-          )}
+          {renderDeviceListBody()}
         </div>
 
-        {/* Footer privacy bar */}
         <div className="px-4 py-2.5 border-t border-slate-700/60 flex items-center justify-between text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5 text-emerald-400" />
@@ -499,13 +741,41 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Bottom-center timeline scrubber when selected device has history */}
+      {/* Mobile Native Bottom Sheet + Bottom Tab Bar */}
+      <MobileBottomSheet
+        snap={mobileSnap}
+        onChangeSnap={setMobileSnap}
+        deviceCount={devices.length}
+        liveCount={liveCount}
+        user={user}
+        isSyncing={isSyncing}
+        canInstallPwa={Boolean(installPrompt)}
+        showIosInstallHint={showIosInstallHint}
+        onInstallPwa={handleInstallPwa}
+        onDismissIosHint={handleDismissIosHint}
+        onOpenAdd={() => setShowAddModal(true)}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenAuth={() => setShowAuthModal(true)}
+        onRefresh={() => syncReports()}
+      >
+        {selectedDevice && selectedHistory.length > 1 && (
+          <div className="mb-1">
+            <TimelineScrubber
+              device={selectedDevice}
+              history={selectedHistory}
+              selectedIndex={selectedReportIndex}
+              onChangeIndex={setSelectedReportIndex}
+            />
+          </div>
+        )}
+        {renderDeviceListBody()}
+      </MobileBottomSheet>
+
+      {/* Desktop bottom-center timeline scrubber */}
       {selectedDevice && selectedHistory.length > 1 && (
         <div
-          className={`absolute bottom-5 z-[450] px-4 flex justify-center pointer-events-none transition-all duration-300 ${
-            sidebarOpen
-              ? 'left-0 right-0 sm:left-[390px]'
-              : 'left-0 right-0'
+          className={`hidden md:flex absolute bottom-5 z-[450] px-4 justify-center pointer-events-none transition-all duration-300 ${
+            sidebarOpen ? 'left-[390px] right-0' : 'left-0 right-0'
           }`}
         >
           <div className="pointer-events-auto w-full max-w-xl">
@@ -548,6 +818,24 @@ export default function App() {
             setReports([]);
             setStatusBanner('Cleared cached location history.');
           }}
+        />
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          user={user}
+          cloudSyncedAt={cloudSyncedAt}
+          isCloudSyncing={isCloudSyncing}
+          onClose={() => setShowAuthModal(false)}
+          onAuthSuccess={async (authed) => {
+            await hydrateFromCloud(authed, devices, endpoint, preferences);
+          }}
+          onLogoutSuccess={() => {
+            setUser(null);
+            setCloudSyncedAt(null);
+            setStatusBanner('Signed out. Devices remain cached locally on this browser.');
+          }}
+          onForceCloudSync={handleForceCloudSync}
         />
       )}
     </div>

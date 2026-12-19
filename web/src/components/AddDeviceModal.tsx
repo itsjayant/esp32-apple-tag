@@ -119,12 +119,12 @@ export function AddDeviceModal({ onClose, onAddDevices }: AddDeviceModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Add Find My Tracker"
     >
-      <div className="glass-panel w-full max-w-xl max-h-[90vh] rounded-3xl overflow-hidden flex flex-col">
+      <div className="glass-panel w-full sm:max-w-xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/60">
           <div>

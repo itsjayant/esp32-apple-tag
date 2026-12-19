@@ -12,6 +12,8 @@
     background-color: #0b1120;
     color: #f8fafc;
     margin: 0;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
   }
 
   code, pre, .font-mono {

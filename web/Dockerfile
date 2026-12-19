@@ -6,14 +6,21 @@ RUN npm install
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM node:22-alpine
 
-ENV PORT=8080 \
-    NGINX_ENVSUBST_FILTER=^PORT$
+WORKDIR /app
 
-COPY nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=builder /app/dist /usr/share/nginx/html
+ENV NODE_ENV=production \
+    PORT=8080 \
+    DATA_DIR=/data
+
+# Mount a Railway Volume at /data to persist SQLite user accounts & encrypted device vaults
+RUN mkdir -p /data
+
+COPY --from=builder /app/dist ./dist
+COPY server.mjs ./server.mjs
+COPY package.json ./package.json
 
 EXPOSE 8080
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["node", "server.mjs"]

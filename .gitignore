@@ -20,9 +20,11 @@ railway/.env
 .DS_Store
 .pio/
 
-# Web app build artifacts
+# Web app build artifacts & local DB
 web/node_modules/
 web/dist/
+web/.data/
+web/tsconfig.tsbuildinfo
 
 # Upstream clone (cloned separately; not needed for Railway Docker build)
 macless-haystack/

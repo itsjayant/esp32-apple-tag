@@ -44,12 +44,12 @@ export function EditDeviceModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Edit Tracker"
     >
-      <div className="glass-panel w-full max-w-md rounded-3xl overflow-hidden">
+      <div className="glass-panel w-full sm:max-w-md max-h-[92dvh] rounded-t-3xl sm:rounded-3xl overflow-hidden overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/60">
           <h2 className="text-base font-bold text-white">Edit Tracker</h2>
           <button

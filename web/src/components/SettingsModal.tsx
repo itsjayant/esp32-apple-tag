@@ -61,12 +61,12 @@ export function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Backend & App Settings"
     >
-      <div className="glass-panel w-full max-w-lg max-h-[90vh] rounded-3xl overflow-hidden flex flex-col">
+      <div className="glass-panel w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/60">
           <div className="flex items-center gap-2.5">
             <Server className="w-4 h-4 text-emerald-400" />

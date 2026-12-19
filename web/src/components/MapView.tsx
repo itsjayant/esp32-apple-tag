@@ -424,8 +424,8 @@ export function MapView({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Top-right basemap style switcher */}
-      <div className="absolute top-4 right-4 z-[450] flex items-center gap-1 p-1 rounded-xl glass-panel">
+      {/* Top-right basemap style switcher (respecting iOS notch safe-area) */}
+      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:top-4 sm:right-4 z-[450] flex items-center gap-1 p-1 rounded-xl glass-panel">
         <span className="hidden sm:flex items-center px-2 text-slate-400">
           <Layers className="w-3.5 h-3.5" />
         </span>
@@ -449,7 +449,7 @@ export function MapView({
       </div>
 
       {/* Right-side floating map controls */}
-      <div className="absolute top-20 right-4 z-[450] flex flex-col gap-2">
+      <div className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.4rem)] right-3 sm:top-20 sm:right-4 z-[450] flex flex-col gap-2">
         <div className="flex flex-col rounded-xl glass-panel overflow-hidden divide-y divide-slate-700/60">
           <button
             type="button"
