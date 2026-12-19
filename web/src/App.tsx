@@ -758,8 +758,9 @@ export default function App() {
         onOpenAuth={() => setShowAuthModal(true)}
         onRefresh={() => syncReports()}
       >
+        {renderDeviceListBody()}
         {selectedDevice && selectedHistory.length > 1 && (
-          <div className="mb-1">
+          <div className="pt-1">
             <TimelineScrubber
               device={selectedDevice}
               history={selectedHistory}
@@ -768,7 +769,6 @@ export default function App() {
             />
           </div>
         )}
-        {renderDeviceListBody()}
       </MobileBottomSheet>
 
       {/* Desktop bottom-center timeline scrubber */}

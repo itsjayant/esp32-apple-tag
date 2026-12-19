@@ -106,8 +106,14 @@
 .leaflet-control-attribution {
   background: rgba(11, 17, 32, 0.78) !important;
   color: #cbd5e1 !important;
-  font-size: 11px !important;
+  font-size: 10px !important;
   border-top-left-radius: 8px;
+}
+
+@media (max-width: 767px) {
+  .leaflet-bottom.leaflet-right {
+    display: none;
+  }
 }
 
 .leaflet-control-attribution a {

@@ -425,50 +425,52 @@ export function MapView({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Top-right basemap style switcher (respecting iOS notch safe-area) */}
-      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:top-4 sm:right-4 z-[450] flex items-center gap-1 p-1 rounded-2xl glass-panel">
-        <span className="hidden sm:flex items-center px-2 text-slate-300">
+      {/* Top-right basemap style switcher (compact on mobile so it never collides with top-left TagRadar pill) */}
+      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:top-4 sm:right-4 z-[450] flex items-center gap-0.5 sm:gap-1 p-1 rounded-2xl glass-panel">
+        <span className="hidden md:flex items-center px-2 text-slate-300">
           <Layers className="w-4 h-4" />
         </span>
         {(['dark', 'light', 'satellite'] as MapStyle[]).map((style) => {
           const active = preferences.mapStyle === style;
+          const shortLabel = style === 'satellite' ? 'Sat' : TILE_LAYERS[style].label;
           return (
             <button
               key={style}
               type="button"
               onClick={() => onUpdatePreferences({ mapStyle: style })}
-              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-xl text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer ${
                 active
                   ? 'bg-emerald-500 text-slate-950 shadow-sm'
                   : 'text-slate-200 hover:text-white hover:bg-slate-700/70'
               }`}
             >
-              {TILE_LAYERS[style].label}
+              <span className="sm:hidden">{shortLabel}</span>
+              <span className="hidden sm:inline">{TILE_LAYERS[style].label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Right-side floating map controls (44px touch targets) */}
-      <div className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] right-3 sm:top-20 sm:right-4 z-[450] flex flex-col gap-2.5">
+      {/* Right-side floating map controls (compact stack on mobile so they stay cleanly above the half sheet) */}
+      <div className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] right-3 sm:top-20 sm:right-4 z-[450] flex flex-col gap-2">
         <div className="flex flex-col rounded-2xl glass-panel overflow-hidden divide-y divide-slate-700/70">
           <button
             type="button"
             onClick={() => mapRef.current?.zoomIn()}
             title="Zoom in"
             aria-label="Zoom in"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
           <button
             type="button"
             onClick={() => mapRef.current?.zoomOut()}
             title="Zoom out"
             aria-label="Zoom out"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
           >
-            <Minus className="w-5 h-5" />
+            <Minus className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
 
@@ -478,9 +480,9 @@ export function MapView({
             onClick={handleFitAll}
             title="Fit all trackers"
             aria-label="Fit all trackers"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
           >
-            <Maximize2 className="w-5 h-5" />
+            <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
           <button
             type="button"
@@ -488,9 +490,9 @@ export function MapView({
             disabled={!userCoords}
             title={userCoords ? 'Center on your location' : 'Location unavailable'}
             aria-label="Center on your location"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-sky-400 disabled:opacity-40 transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-sky-400 disabled:opacity-40 transition-colors cursor-pointer"
           >
-            <Crosshair className="w-5 h-5" />
+            <Crosshair className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
           <button
             type="button"
@@ -499,7 +501,7 @@ export function MapView({
             }
             title="Toggle movement trail"
             aria-label="Toggle movement trail"
-            className={`min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors cursor-pointer ${
+            className={`hidden sm:flex min-h-[44px] min-w-[44px] items-center justify-center transition-colors cursor-pointer ${
               preferences.showTrail
                 ? 'text-emerald-400 bg-emerald-500/20'
                 : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
@@ -516,7 +518,7 @@ export function MapView({
             }
             title="Toggle accuracy radius"
             aria-label="Toggle accuracy radius"
-            className={`min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors cursor-pointer ${
+            className={`hidden sm:flex min-h-[44px] min-w-[44px] items-center justify-center transition-colors cursor-pointer ${
               preferences.showAccuracyCircle
                 ? 'text-emerald-400 bg-emerald-500/20'
                 : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
