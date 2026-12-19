@@ -475,20 +475,20 @@ export default function App() {
       )}
 
       {!user && (
-        <div className="rounded-2xl bg-sky-500/10 border border-sky-500/30 p-3 flex items-center justify-between gap-2.5">
+        <div className="rounded-2xl bg-sky-500/12 border border-sky-500/35 p-3.5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-sky-200 flex items-center gap-1.5">
-              <Cloud className="w-3.5 h-3.5 text-sky-400" />
-              Sync across phone &amp; desktop
+            <div className="text-sm font-semibold text-sky-200 flex items-center gap-1.5">
+              <Cloud className="w-4 h-4 text-sky-400 shrink-0" />
+              Sync across devices
             </div>
-            <p className="text-[11px] text-slate-300 mt-0.5">
-              Sign in so you never have to re-add your devices.
+            <p className="text-xs text-slate-200 mt-0.5 leading-snug">
+              Sign in so your phone &amp; desktop stay in sync.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowAuthModal(true)}
-            className="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-semibold text-xs hover:bg-sky-300 shrink-0 cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-semibold text-sm hover:bg-sky-300 shrink-0 cursor-pointer"
           >
             Sign In
           </button>
@@ -496,18 +496,18 @@ export default function App() {
       )}
 
       {!endpoint.url && (
-        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+        <div className="rounded-2xl bg-amber-500/12 border border-amber-500/35 p-4 space-y-2.5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-amber-200">
             <Server className="w-4 h-4" />
             Connect your Macless-Haystack backend
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-sm text-slate-200 leading-relaxed">
             Enter your Railway / Docker endpoint URL and credentials once.
           </p>
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
-            className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-semibold text-xs hover:bg-amber-300 transition-colors cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-semibold text-sm hover:bg-amber-300 transition-colors cursor-pointer"
           >
             Configure Endpoint
           </button>
@@ -515,21 +515,21 @@ export default function App() {
       )}
 
       {devices.length === 0 ? (
-        <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 text-center space-y-3">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto">
-            <Sparkles className="w-5 h-5 text-emerald-400" />
+        <div className="rounded-2xl bg-slate-900/80 border border-slate-700/70 p-6 text-center space-y-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center mx-auto">
+            <Sparkles className="w-6 h-6 text-emerald-400" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-white">No trackers added yet</h2>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+            <h2 className="text-base font-bold text-white">No trackers added yet</h2>
+            <p className="text-sm text-slate-300 mt-1 leading-relaxed">
               Import your <code className="text-emerald-300">*_devices.json</code> or
-              generate a new ESP32-C3 Find My keypair in-browser.
+              generate a new ESP32-C3 Find My keypair right here.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition-colors cursor-pointer"
+            className="w-full min-h-[44px] py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
           >
             Import or Generate Tracker
           </button>
@@ -606,13 +606,13 @@ export default function App() {
                 <Radar className="w-5 h-5 text-emerald-400" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm font-bold text-white tracking-tight flex items-center gap-1.5">
+                <h1 className="text-base font-bold text-white tracking-[-0.02em] flex items-center gap-1.5">
                   TagRadar
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-slate-800 text-emerald-400 border border-slate-700">
+                  <span className="text-xs font-mono px-1.5 py-0.5 rounded-md bg-slate-800 text-emerald-400 border border-slate-700">
                     PWA
                   </span>
                 </h1>
-                <p className="text-[11px] text-slate-400 truncate">
+                <p className="text-xs text-slate-300 truncate">
                   {endpoint.url
                     ? lastSyncAt
                       ? `Synced ${formatRelativeTime(lastSyncAt)}`
@@ -682,18 +682,18 @@ export default function App() {
           </div>
 
           {/* Metrics strip */}
-          <div className="grid grid-cols-3 gap-2 mt-3">
-            <div className="rounded-xl bg-slate-900/70 border border-slate-800 px-2.5 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Tags</div>
-              <div className="text-sm font-bold font-mono text-white">{devices.length}</div>
+          <div className="grid grid-cols-3 gap-2 mt-3.5">
+            <div className="rounded-xl bg-slate-900/80 border border-slate-700/80 px-3 py-2">
+              <div className="text-xs font-medium text-slate-300">Tags</div>
+              <div className="text-base font-bold font-mono text-white">{devices.length}</div>
             </div>
-            <div className="rounded-xl bg-slate-900/70 border border-slate-800 px-2.5 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Live &lt;30m</div>
-              <div className="text-sm font-bold font-mono text-emerald-400">{liveCount}</div>
+            <div className="rounded-xl bg-slate-900/80 border border-slate-700/80 px-3 py-2">
+              <div className="text-xs font-medium text-slate-300">Live</div>
+              <div className="text-base font-bold font-mono text-emerald-400">{liveCount}</div>
             </div>
-            <div className="rounded-xl bg-slate-900/70 border border-slate-800 px-2.5 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Cloud</div>
-              <div className="text-xs font-semibold font-mono text-sky-400 truncate mt-0.5">
+            <div className="rounded-xl bg-slate-900/80 border border-slate-700/80 px-3 py-2">
+              <div className="text-xs font-medium text-slate-300">Cloud</div>
+              <div className="text-sm font-semibold font-mono text-sky-400 truncate mt-0.5">
                 {user ? (isCloudSyncing ? 'Syncing' : user.username) : 'Local'}
               </div>
             </div>
@@ -703,7 +703,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-lg shadow-emerald-500/20 cursor-pointer"
+              className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5 transition-colors shadow-lg shadow-emerald-500/20 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Add / Generate Tracker

@@ -47,10 +47,10 @@ function BatteryBadge({ status }: { status?: BatteryStatus }) {
   const { label, color, Icon } = config[status];
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[11px] font-mono ${color}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold font-mono ${color}`}
       title={`Battery: ${label}`}
     >
-      <Icon className="w-3.5 h-3.5" />
+      <Icon className="w-4 h-4" />
       {label}
     </span>
   );
@@ -76,8 +76,8 @@ export function DeviceCard({
       : freshness === 'recent'
         ? 'bg-amber-400'
         : freshness === 'stale'
-          ? 'bg-slate-500'
-          : 'bg-slate-600';
+          ? 'bg-slate-400'
+          : 'bg-slate-500';
 
   const distanceText =
     latestReport && userCoords
@@ -112,58 +112,58 @@ export function DeviceCard({
           onSelect();
         }
       }}
-      className={`group rounded-2xl p-3.5 transition-all duration-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+      className={`group rounded-2xl p-4 transition-all duration-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
         isSelected
           ? 'glass-card-active'
-          : 'glass-card hover:bg-slate-800/80 hover:border-slate-600/60'
-      } ${!device.isActive ? 'opacity-60' : ''}`}
+          : 'glass-card hover:bg-slate-800/95 hover:border-slate-500/60'
+      } ${!device.isActive ? 'opacity-65' : ''}`}
     >
-      <div className="flex items-start gap-3">
-        {/* Colored device icon */}
-        <div className="relative shrink-0 mt-0.5">
+      <div className="flex items-start gap-3.5">
+        {/* Colored device icon (48px native iOS list avatar size) */}
+        <div className="relative shrink-0">
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-950 shadow-md"
+            className="w-12 h-12 rounded-2xl flex items-center justify-center text-slate-950 shadow-md"
             style={{
               backgroundColor: device.color,
-              boxShadow: `0 4px 14px ${device.color}44`,
+              boxShadow: `0 6px 16px ${device.color}40`,
             }}
           >
-            <DeviceIcon icon={device.icon} className="w-5 h-5" />
+            <DeviceIcon icon={device.icon} className="w-6 h-6" />
           </div>
           <span
-            className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-slate-900 ${freshnessColor}`}
+            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#111a2e] ${freshnessColor}`}
             title={`Status: ${freshness}`}
           />
         </div>
 
-        {/* Main details */}
+        {/* Crisp typography hierarchy (16px title / 14px location / 13px telemetry) */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-white truncate">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-base font-semibold text-white tracking-[-0.01em] truncate">
               {device.name}
             </h3>
-            <span className="text-[11px] font-mono text-slate-400 shrink-0">
+            <span className="text-xs font-medium font-mono text-slate-300 shrink-0">
               {latestReport ? formatRelativeTime(latestReport.timestamp) : 'No signal'}
             </span>
           </div>
 
-          <p className="text-xs text-slate-300 mt-0.5 truncate flex items-center gap-1">
-            <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+          <p className="text-sm text-slate-200 mt-1 truncate flex items-center gap-1.5 leading-snug">
+            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             {latestReport
               ? address ||
                 `${latestReport.latitude.toFixed(4)}, ${latestReport.longitude.toFixed(4)}`
               : device.isActive
                 ? 'Waiting for Apple Find My report…'
-                : 'Paused'}
+                : 'Tracking paused'}
           </p>
 
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[13px] text-slate-300">
             {distanceText && (
-              <span className="text-emerald-300 font-medium">{distanceText}</span>
+              <span className="text-emerald-300 font-semibold">{distanceText}</span>
             )}
             {latestReport && (
-              <span className="inline-flex items-center gap-1 font-mono">
-                <Radio className="w-3 h-3 text-slate-500" />±{latestReport.accuracy}m
+              <span className="inline-flex items-center gap-1 font-mono text-slate-300">
+                <Radio className="w-3.5 h-3.5 text-slate-400" />±{latestReport.accuracy}m
               </span>
             )}
             {historyCount > 0 && (
@@ -176,10 +176,10 @@ export function DeviceCard({
         </div>
       </div>
 
-      {/* Expanded quick actions when selected */}
+      {/* Expanded touch-friendly action bar (44px min height on mobile) */}
       {isSelected && (
-        <div className="mt-3 pt-2.5 border-t border-slate-700/60 flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5">
+        <div className="mt-3.5 pt-3 border-t border-slate-700/70 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             {latestReport && (
               <>
                 <a
@@ -187,29 +187,29 @@ export function DeviceCard({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-sm font-semibold hover:bg-emerald-400 active:scale-[0.98] transition-all cursor-pointer"
                 >
-                  <Navigation className="w-3.5 h-3.5" />
+                  <Navigation className="w-4 h-4" />
                   Directions
                 </a>
                 <button
                   type="button"
                   onClick={handleCopyCoords}
-                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800/90 text-slate-200 hover:bg-slate-700 text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl bg-slate-800 text-slate-100 hover:bg-slate-700 text-sm font-medium transition-colors cursor-pointer"
                   title="Copy coordinates"
                 >
                   {copied ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <Check className="w-4 h-4 text-emerald-400" />
                   ) : (
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-4 h-4" />
                   )}
-                  {copied ? 'Copied' : 'Coords'}
+                  {copied ? 'Copied' : 'Copy'}
                 </button>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={(e) => {
@@ -218,9 +218,9 @@ export function DeviceCard({
               }}
               title="Edit tracker"
               aria-label="Edit tracker"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60 transition-colors cursor-pointer"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-200 bg-slate-800/80 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer"
             >
-              <Edit3 className="w-3.5 h-3.5" />
+              <Edit3 className="w-4 h-4" />
             </button>
             <button
               type="button"
@@ -230,9 +230,9 @@ export function DeviceCard({
               }}
               title="Delete tracker"
               aria-label="Delete tracker"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-rose-300 bg-rose-500/15 hover:text-rose-200 hover:bg-rose-500/25 transition-colors cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
         </div>

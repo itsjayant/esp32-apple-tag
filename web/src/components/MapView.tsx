@@ -307,16 +307,17 @@ export function MapView({
               </div>
             </div>
             <div style="
-              margin-top:2px;
-              padding:2px 8px;
+              margin-top:4px;
+              padding:3px 10px;
               border-radius:9999px;
-              background:rgba(15,23,42,0.88);
-              border:1px solid ${isSelected ? device.color : 'rgba(148,163,184,0.3)'};
-              color:#f8fafc;
-              font-size:11px;
-              font-weight:600;
+              background:rgba(11,17,32,0.95);
+              border:1.5px solid ${isSelected ? device.color : 'rgba(148,163,184,0.45)'};
+              color:#ffffff;
+              font-size:13px;
+              font-weight:700;
+              letter-spacing:-0.01em;
               white-space:nowrap;
-              box-shadow:0 4px 12px rgba(0,0,0,0.45);
+              box-shadow:0 4px 14px rgba(0,0,0,0.55);
             ">
               ${escapeHtml(device.name)}
             </div>
@@ -331,22 +332,22 @@ export function MapView({
 
       marker.bindPopup(
         `
-          <div style="min-width:190px;font-family:Fira Sans,sans-serif;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-              <span style="font-weight:700;font-size:14px;color:#f8fafc;">${escapeHtml(device.name)}</span>
-              <span style="font-size:11px;padding:2px 7px;border-radius:999px;background:${device.color}22;color:${device.color};font-weight:600;">
+          <div style="min-width:210px;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">
+              <span style="font-weight:700;font-size:16px;color:#ffffff;">${escapeHtml(device.name)}</span>
+              <span style="font-size:12px;padding:3px 8px;border-radius:999px;background:${device.color}28;color:${device.color};font-weight:700;">
                 ${formatRelativeTime(activeReport.timestamp)}
               </span>
             </div>
-            <div style="font-family:Fira Code,monospace;font-size:11px;color:#cbd5e1;margin-bottom:4px;">
+            <div style="font-family:'SF Mono','JetBrains Mono',monospace;font-size:13px;color:#e2e8f0;margin-bottom:6px;">
               ${activeReport.latitude.toFixed(5)}, ${activeReport.longitude.toFixed(5)}
             </div>
-            <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">
+            <div style="font-size:13px;color:#cbd5e1;line-height:1.5;margin-bottom:10px;">
               Seen: ${new Date(activeReport.timestamp).toLocaleString()}<br/>
               Accuracy: ±${activeReport.accuracy}m • Confidence: ${activeReport.confidence}
             </div>
             <a href="https://www.google.com/maps/dir/?api=1&destination=${activeReport.latitude},${activeReport.longitude}" target="_blank" rel="noopener noreferrer"
-              style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#22c55e;text-decoration:none;">
+              style="display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;color:#4ade80;text-decoration:none;">
               Open Directions ↗
             </a>
           </div>
@@ -425,9 +426,9 @@ export function MapView({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Top-right basemap style switcher (respecting iOS notch safe-area) */}
-      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:top-4 sm:right-4 z-[450] flex items-center gap-1 p-1 rounded-xl glass-panel">
-        <span className="hidden sm:flex items-center px-2 text-slate-400">
-          <Layers className="w-3.5 h-3.5" />
+      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:top-4 sm:right-4 z-[450] flex items-center gap-1 p-1 rounded-2xl glass-panel">
+        <span className="hidden sm:flex items-center px-2 text-slate-300">
+          <Layers className="w-4 h-4" />
         </span>
         {(['dark', 'light', 'satellite'] as MapStyle[]).map((style) => {
           const active = preferences.mapStyle === style;
@@ -436,10 +437,10 @@ export function MapView({
               key={style}
               type="button"
               onClick={() => onUpdatePreferences({ mapStyle: style })}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-emerald-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : 'text-slate-200 hover:text-white hover:bg-slate-700/70'
               }`}
             >
               {TILE_LAYERS[style].label}
@@ -448,38 +449,38 @@ export function MapView({
         })}
       </div>
 
-      {/* Right-side floating map controls */}
-      <div className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.4rem)] right-3 sm:top-20 sm:right-4 z-[450] flex flex-col gap-2">
-        <div className="flex flex-col rounded-xl glass-panel overflow-hidden divide-y divide-slate-700/60">
+      {/* Right-side floating map controls (44px touch targets) */}
+      <div className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] right-3 sm:top-20 sm:right-4 z-[450] flex flex-col gap-2.5">
+        <div className="flex flex-col rounded-2xl glass-panel overflow-hidden divide-y divide-slate-700/70">
           <button
             type="button"
             onClick={() => mapRef.current?.zoomIn()}
             title="Zoom in"
             aria-label="Zoom in"
-            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-5 h-5" />
           </button>
           <button
             type="button"
             onClick={() => mapRef.current?.zoomOut()}
             title="Zoom out"
             aria-label="Zoom out"
-            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
           >
-            <Minus className="w-4 h-4" />
+            <Minus className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex flex-col rounded-xl glass-panel overflow-hidden divide-y divide-slate-700/60">
+        <div className="flex flex-col rounded-2xl glass-panel overflow-hidden divide-y divide-slate-700/70">
           <button
             type="button"
             onClick={handleFitAll}
             title="Fit all trackers"
             aria-label="Fit all trackers"
-            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-white transition-colors cursor-pointer"
           >
-            <Maximize2 className="w-4 h-4" />
+            <Maximize2 className="w-5 h-5" />
           </button>
           <button
             type="button"
@@ -487,9 +488,9 @@ export function MapView({
             disabled={!userCoords}
             title={userCoords ? 'Center on your location' : 'Location unavailable'}
             aria-label="Center on your location"
-            className="p-2.5 text-slate-200 hover:bg-slate-700/60 hover:text-sky-400 disabled:opacity-40 transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-100 hover:bg-slate-700/70 hover:text-sky-400 disabled:opacity-40 transition-colors cursor-pointer"
           >
-            <Crosshair className="w-4 h-4" />
+            <Crosshair className="w-5 h-5" />
           </button>
           <button
             type="button"
@@ -498,13 +499,13 @@ export function MapView({
             }
             title="Toggle movement trail"
             aria-label="Toggle movement trail"
-            className={`p-2.5 transition-colors cursor-pointer ${
+            className={`min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors cursor-pointer ${
               preferences.showTrail
-                ? 'text-emerald-400 bg-emerald-500/15'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
+                ? 'text-emerald-400 bg-emerald-500/20'
+                : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
             }`}
           >
-            <Route className="w-4 h-4" />
+            <Route className="w-5 h-5" />
           </button>
           <button
             type="button"
@@ -515,13 +516,13 @@ export function MapView({
             }
             title="Toggle accuracy radius"
             aria-label="Toggle accuracy radius"
-            className={`p-2.5 transition-colors cursor-pointer ${
+            className={`min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors cursor-pointer ${
               preferences.showAccuracyCircle
-                ? 'text-emerald-400 bg-emerald-500/15'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
+                ? 'text-emerald-400 bg-emerald-500/20'
+                : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
             }`}
           >
-            <Radio className="w-4 h-4" />
+            <Radio className="w-5 h-5" />
           </button>
         </div>
       </div>

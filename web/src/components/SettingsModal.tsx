@@ -67,36 +67,38 @@ export function SettingsModal({
       aria-label="Backend & App Settings"
     >
       <div className="glass-panel w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/70">
           <div className="flex items-center gap-2.5">
-            <Server className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-base font-bold text-white">Endpoint &amp; Preferences</h2>
+            <Server className="w-5 h-5 text-emerald-400" />
+            <h2 className="text-lg font-bold text-white tracking-[-0.02em]">
+              Endpoint &amp; Preferences
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="p-6 overflow-y-auto space-y-5">
           {/* Privacy assurance */}
-          <div className="flex items-start gap-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3.5">
+          <div className="flex items-start gap-3 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 p-4">
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-200 leading-relaxed">
+            <div className="text-sm text-slate-200 leading-relaxed">
               <strong className="text-emerald-300">End-to-End Browser Decryption:</strong>{' '}
               Only SHA-256 hashed advertisement IDs are sent to your Macless-Haystack backend.
-              Your P-224 private keys and decrypted locations stay inside this browser.
+              Your P-224 private keys decrypt locations locally in this browser.
             </div>
           </div>
 
           {/* Endpoint config */}
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-slate-200 mb-1.5">
                 Macless-Haystack Backend URL
               </label>
               <input
@@ -104,13 +106,13 @@ export function SettingsModal({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://your-backend.up.railway.app"
-                className="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-3 py-2.5 text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+                className="w-full min-h-[46px] rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-base font-mono text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-slate-200 mb-1.5">
                   Endpoint Username
                 </label>
                 <input
@@ -119,11 +121,11 @@ export function SettingsModal({
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="ENDPOINT_USER"
                   autoComplete="username"
-                  className="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400"
+                  className="w-full min-h-[46px] rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-base text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-slate-200 mb-1.5">
                   Endpoint Password
                 </label>
                 <div className="relative">
@@ -133,13 +135,13 @@ export function SettingsModal({
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="ENDPOINT_PASS"
                     autoComplete="current-password"
-                    className="w-full rounded-xl bg-slate-900/80 border border-slate-700 pl-3 pr-9 py-2 text-sm text-white focus:outline-none focus:border-emerald-400"
+                    className="w-full min-h-[46px] rounded-xl bg-slate-900 border border-slate-700 pl-3.5 pr-11 py-2.5 text-base text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass((v) => !v)}
                     aria-label={showPass ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
                   >
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -151,12 +153,12 @@ export function SettingsModal({
               type="button"
               onClick={handleTest}
               disabled={testing || !url.trim()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white disabled:opacity-40 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-white disabled:opacity-40 transition-colors cursor-pointer"
             >
               {testing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Server className="w-3.5 h-3.5 text-emerald-400" />
+                <Server className="w-4 h-4 text-emerald-400" />
               )}
               Test Connection
             </button>
@@ -185,9 +187,9 @@ export function SettingsModal({
           </div>
 
           {/* Tracking Preferences */}
-          <div className="pt-3 border-t border-slate-700/60 grid grid-cols-2 gap-3">
+          <div className="pt-4 border-t border-slate-700/70 grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-slate-200 mb-1.5">
                 History Window
               </label>
               <select
@@ -195,7 +197,7 @@ export function SettingsModal({
                 onChange={(e) =>
                   onUpdatePreferences({ historyDays: Number(e.target.value) })
                 }
-                className="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
+                className="w-full min-h-[44px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-base text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
               >
                 {[1, 2, 3, 5, 7].map((d) => (
                   <option key={d} value={d}>
@@ -206,7 +208,7 @@ export function SettingsModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-slate-200 mb-1.5">
                 Auto-Refresh
               </label>
               <select
@@ -214,7 +216,7 @@ export function SettingsModal({
                 onChange={(e) =>
                   onUpdatePreferences({ autoRefreshMinutes: Number(e.target.value) })
                 }
-                className="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
+                className="w-full min-h-[44px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-base text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
               >
                 <option value={0}>Manual only</option>
                 <option value={1}>Every 1 min</option>
@@ -225,7 +227,7 @@ export function SettingsModal({
           </div>
 
           {/* Data management */}
-          <div className="pt-3 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-4 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -237,25 +239,25 @@ export function SettingsModal({
                     'application/json'
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 disabled:opacity-40 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-100 disabled:opacity-40 transition-colors cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                Backup All ({devices.length})
+                <Download className="w-4 h-4" />
+                Backup ({devices.length})
               </button>
               <button
                 type="button"
                 onClick={onClearHistory}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-xs font-medium text-slate-300 hover:text-rose-300 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-sm font-medium text-slate-200 hover:text-rose-200 transition-colors cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Clear Cache
+                <Trash2 className="w-4 h-4" />
+                Clear
               </button>
             </div>
 
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400 transition-colors cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition-colors cursor-pointer"
             >
               Save &amp; Sync
             </button>

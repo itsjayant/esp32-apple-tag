@@ -126,41 +126,43 @@ export function AddDeviceModal({ onClose, onAddDevices }: AddDeviceModalProps) {
     >
       <div className="glass-panel w-full sm:max-w-xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/70">
           <div>
-            <h2 className="text-base font-bold text-white">Add Find My Tracker</h2>
-            <p className="text-xs text-slate-400">
-              All cryptographic keys stay 100% locally in your browser.
+            <h2 className="text-lg font-bold text-white tracking-[-0.02em]">
+              Add Find My Tracker
+            </h2>
+            <p className="text-sm text-slate-300 mt-0.5">
+              All cryptographic keys stay encrypted and private.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 px-6 pt-4">
+        <div className="grid grid-cols-3 gap-2 px-6 pt-4">
           {[
-            { id: 'import' as TabMode, label: 'Import JSON', Icon: FileJson },
-            { id: 'generate' as TabMode, label: 'Generate Tag', Icon: Sparkles },
-            { id: 'manual' as TabMode, label: 'Private Key', Icon: KeyRound },
+            { id: 'import' as TabMode, label: 'Import', Icon: FileJson },
+            { id: 'generate' as TabMode, label: 'Generate', Icon: Sparkles },
+            { id: 'manual' as TabMode, label: 'Key', Icon: KeyRound },
           ].map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[42px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                 tab === id
                   ? 'bg-emerald-500 text-slate-950'
-                  : 'bg-slate-800/70 text-slate-300 hover:bg-slate-800 hover:text-white'
+                  : 'bg-slate-800/80 text-slate-200 hover:bg-slate-800 hover:text-white'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-4 h-4" />
               {label}
             </button>
           ))}
@@ -279,20 +281,20 @@ export function AddDeviceModal({ onClose, onAddDevices }: AddDeviceModalProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-sm font-medium text-slate-200 mb-1.5">
                   Icon
                 </label>
-                <div className="grid grid-cols-6 gap-1.5">
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                   {DEVICE_ICON_OPTIONS.map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => setIcon(opt.id)}
                       title={opt.label}
-                      className={`flex flex-col items-center justify-center gap-1 py-2 rounded-xl border text-[10px] transition-colors cursor-pointer ${
+                      className={`min-h-[54px] flex flex-col items-center justify-center gap-1 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                         icon === opt.id
                           ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                          : 'bg-slate-900/60 border-slate-700/70 text-slate-400 hover:text-white'
+                          : 'bg-slate-900/75 border-slate-700/80 text-slate-300 hover:text-white'
                       }`}
                     >
                       <DeviceIcon icon={opt.id} className="w-4 h-4" />

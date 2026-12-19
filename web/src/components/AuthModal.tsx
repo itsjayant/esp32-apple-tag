@@ -81,10 +81,10 @@ export function AuthModal({
     >
       <div className="glass-panel w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden pb-[env(safe-area-inset-bottom)]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/70">
           <div className="flex items-center gap-2.5">
-            <Cloud className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-base font-bold text-white">
+            <Cloud className="w-5 h-5 text-emerald-400" />
+            <h2 className="text-lg font-bold text-white tracking-[-0.02em]">
               {user ? 'Account & Cloud Sync' : 'Sync Across Devices'}
             </h2>
           </div>
@@ -92,9 +92,9 @@ export function AuthModal({
             type="button"
             onClick={onClose}
             aria-label="Close account modal"
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -152,23 +152,23 @@ export function AuthModal({
             </>
           ) : (
             <>
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-sm text-slate-200 leading-relaxed">
                 Sign in once to sync your Find My trackers and backend endpoint across your
                 iPhone, Android, and desktop — no re-importing JSON on each device.
               </p>
 
               {/* Mode toggle */}
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80">
                 <button
                   type="button"
                   onClick={() => {
                     setMode('login');
                     setError(null);
                   }}
-                  className={`py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[40px] py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
                     mode === 'login'
                       ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
+                      : 'text-slate-200 hover:text-white'
                   }`}
                 >
                   Sign In
@@ -179,23 +179,23 @@ export function AuthModal({
                     setMode('register');
                     setError(null);
                   }}
-                  className={`py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[40px] py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
                     mode === 'register'
                       ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
+                      : 'text-slate-200 hover:text-white'
                   }`}
                 >
                   Create Account
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-3">
+              <form onSubmit={handleSubmit} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                  <label className="block text-sm font-medium text-slate-200 mb-1.5">
                     Username or Email
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
@@ -203,17 +203,17 @@ export function AuthModal({
                       onChange={(e) => setUsername(e.target.value)}
                       autoComplete="username"
                       placeholder="e.g. jayant"
-                      className="w-full rounded-xl bg-slate-900/80 border border-slate-700 pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
+                      className="w-full min-h-[46px] rounded-xl bg-slate-900 border border-slate-700 pl-10 pr-3.5 py-2.5 text-base text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                  <label className="block text-sm font-medium text-slate-200 mb-1.5">
                     Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="password"
                       required
@@ -224,13 +224,13 @@ export function AuthModal({
                         mode === 'register' ? 'new-password' : 'current-password'
                       }
                       placeholder="At least 6 characters"
-                      className="w-full rounded-xl bg-slate-900/80 border border-slate-700 pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
+                      className="w-full min-h-[46px] rounded-xl bg-slate-900 border border-slate-700 pl-10 pr-3.5 py-2.5 text-base text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
                     />
                   </div>
                 </div>
 
                 {error && (
-                  <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-xl px-3 py-2">
+                  <p className="text-sm text-rose-200 bg-rose-500/15 border border-rose-500/35 rounded-xl px-3.5 py-2.5">
                     {error}
                   </p>
                 )}
@@ -238,7 +238,7 @@ export function AuthModal({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors cursor-pointer"
+                  className="w-full min-h-[48px] py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {mode === 'register' ? 'Create Account & Sync' : 'Sign In & Load Trackers'}

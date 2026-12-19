@@ -18,7 +18,6 @@ export function TimelineScrubber({
 }: TimelineScrubberProps) {
   const [isPlaying, setIsPlaying] = useState(false);
 
-  // Stop playback when switching devices or if fewer than 2 points
   useEffect(() => {
     setIsPlaying(false);
   }, [device.id, history.length]);
@@ -26,7 +25,6 @@ export function TimelineScrubber({
   useEffect(() => {
     if (!isPlaying || history.length <= 1) return;
     const timer = window.setInterval(() => {
-      // Play chronologically from oldest (history.length - 1) toward newest (0)
       onChangeIndex(selectedIndex > 0 ? selectedIndex - 1 : history.length - 1);
     }, 1100);
     return () => window.clearInterval(timer);
@@ -35,30 +33,29 @@ export function TimelineScrubber({
   if (history.length <= 1) return null;
 
   const maxIdx = history.length - 1;
-  // Slider left = oldest (0), right = newest (maxIdx)
   const sliderVal = maxIdx - Math.min(selectedIndex, maxIdx);
   const current = history[Math.min(selectedIndex, maxIdx)];
 
   return (
-    <div className="glass-panel rounded-2xl px-4 py-3 w-full max-w-xl">
-      <div className="flex items-center justify-between gap-3 mb-2">
+    <div className="glass-panel rounded-2xl px-4 py-3.5 w-full max-w-xl">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0"
             style={{ backgroundColor: device.color }}
           />
-          <span className="text-xs font-semibold text-white truncate">
-            {device.name} History
+          <span className="text-sm font-semibold text-white truncate">
+            {device.name}
           </span>
-          <span className="text-[11px] font-mono text-slate-400 shrink-0">
+          <span className="text-xs font-mono text-slate-300 shrink-0">
             {sliderVal + 1} / {history.length}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-slate-300 font-mono shrink-0">
+        <div className="flex items-center gap-1.5 text-xs text-slate-200 font-mono shrink-0">
           <Clock className="w-3.5 h-3.5 text-emerald-400" />
           <span>{new Date(current.timestamp).toLocaleString()}</span>
-          <span className="hidden sm:inline text-emerald-400">
+          <span className="hidden sm:inline text-emerald-400 font-semibold">
             ({formatRelativeTime(current.timestamp)})
           </span>
         </div>
@@ -73,9 +70,9 @@ export function TimelineScrubber({
           }}
           title="Oldest sighting"
           aria-label="Oldest sighting"
-          className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors cursor-pointer"
+          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-slate-700/70 transition-colors cursor-pointer"
         >
-          <SkipBack className="w-3.5 h-3.5" />
+          <SkipBack className="w-4 h-4" />
         </button>
 
         <button
@@ -88,9 +85,9 @@ export function TimelineScrubber({
           }}
           title={isPlaying ? 'Pause route playback' : 'Play route history'}
           aria-label={isPlaying ? 'Pause route playback' : 'Play route history'}
-          className="p-1.5 rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer"
         >
-          {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
         </button>
 
         <input
@@ -103,7 +100,7 @@ export function TimelineScrubber({
             onChangeIndex(maxIdx - Number(e.target.value));
           }}
           aria-label="Location history timeline"
-          className="flex-1 accent-emerald-500 h-1.5 bg-slate-700 rounded-lg cursor-pointer"
+          className="flex-1 accent-emerald-500 h-2 bg-slate-700 rounded-lg cursor-pointer"
         />
 
         <button
@@ -114,9 +111,9 @@ export function TimelineScrubber({
           }}
           title="Latest sighting"
           aria-label="Latest sighting"
-          className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors cursor-pointer"
+          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-slate-700/70 transition-colors cursor-pointer"
         >
-          <SkipForward className="w-3.5 h-3.5" />
+          <SkipForward className="w-4 h-4" />
         </button>
       </div>
     </div>
