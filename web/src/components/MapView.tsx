@@ -21,22 +21,32 @@ import type {
 
 const TILE_LAYERS: Record<
   MapStyle,
-  { url: string; attribution: string; label: string; maxZoom: number }
+  {
+    url: string;
+    overlays?: string[];
+    attribution: string;
+    label: string;
+    maxZoom: number;
+  }
 > = {
   dark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors',
     label: 'Dark',
-    maxZoom: 20,
+    maxZoom: 19,
   },
   light: {
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors',
     label: 'Light',
-    maxZoom: 20,
+    maxZoom: 19,
   },
   satellite: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    overlays: [
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    ],
     attribution: 'Tiles &copy; Esri',
     label: 'Satellite',
     maxZoom: 19,
@@ -78,7 +88,7 @@ export function MapView({
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const tileLayersRef = useRef<L.TileLayer[]>([]);
   const overlaysRef = useRef<L.LayerGroup | null>(null);
   const userLayerRef = useRef<L.LayerGroup | null>(null);
   const hasAutoFittedRef = useRef(false);
@@ -101,26 +111,39 @@ export function MapView({
     return () => {
       map.remove();
       mapRef.current = null;
-      tileLayerRef.current = null;
+      tileLayersRef.current = [];
       overlaysRef.current = null;
       userLayerRef.current = null;
     };
   }, []);
 
-  // Swap basemap tiles when mapStyle changes
+  // Swap basemap tiles (and label overlays) when mapStyle changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
+    for (const layer of tileLayersRef.current) {
+      map.removeLayer(layer);
     }
+    tileLayersRef.current = [];
+
     const cfg = TILE_LAYERS[preferences.mapStyle];
-    tileLayerRef.current = L.tileLayer(cfg.url, {
+    const base = L.tileLayer(cfg.url, {
       attribution: cfg.attribution,
       maxZoom: cfg.maxZoom,
     }).addTo(map);
-    tileLayerRef.current.bringToBack();
+    base.bringToBack();
+    tileLayersRef.current.push(base);
+
+    if (cfg.overlays) {
+      for (const overlayUrl of cfg.overlays) {
+        const labelLayer = L.tileLayer(overlayUrl, {
+          maxZoom: cfg.maxZoom,
+          opacity: 0.92,
+        }).addTo(map);
+        tileLayersRef.current.push(labelLayer);
+      }
+    }
   }, [preferences.mapStyle]);
 
   // Render user GPS location marker
@@ -394,7 +417,11 @@ export function MapView({
   };
 
   return (
-    <div className="relative w-full h-full">
+    <div
+      className={`relative w-full h-full ${
+        preferences.mapStyle === 'dark' ? 'map-dark-tiles' : ''
+      }`}
+    >
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Top-right basemap style switcher */}
